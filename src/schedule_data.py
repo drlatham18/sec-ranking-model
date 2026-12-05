@@ -28,6 +28,25 @@ ESPN_FBS_GROUPS = (1, 4, 5, 8, 9, 12, 15, 17, 18, 20, 151)
 # A handful of cancelled/unrecorded games is normal; a feed full of them is not.
 MAX_SCORELESS_GAMES = 5
 MAX_SCORELESS_SHARE = 0.02
+# CFBD seasonType=regular (and ESPN season type 2) include the conference
+# championship. Texas's official 2026 regular-season slate is 12 games ending
+# at Texas A&M on Nov. 27; game 401869545 is the Dec. 5 SEC Championship
+# against Georgia (Texas vs Georgia, 2026-12-05) and is the only row in that
+# feed beyond those 12. The ESPN audit only compares matching finals, and this
+# game is unplayed, so it cannot take the row out. Drop this verified row and
+# nothing else. validate_schedule still requires exactly 12 games: the guard
+# rejects an 11- or 13-row count.
+# https://www.secsports.com/news/2026/11/georgia-texas-set-for-rematch-in-35th-and-final-sec-football-championship-game
+# https://texaslonghorns.com/news/2025/12/12/footballs-2026-schedule-announced
+# https://www.secsports.com/fbsched26-texas
+_VERIFIED_EXTRA_REGULAR_GAMES = (
+    {
+        "id": "401869545",
+        "teams": frozenset({"Georgia", "Texas"}),
+        "date": "2026-12-05",
+        "kind": "SEC Championship",
+    },
+)
 
 
 def has_cfbd_key():
@@ -124,6 +143,38 @@ def fbs_results(season, through_week, source="auto", refresh=False):
     return frame[frame.completed].copy()
 
 
+def _is_verified_extra_regular_game(row):
+    """True only for a regular-season-feed row verified not to be one."""
+    teams = {row.get("home_team"), row.get("away_team")}
+    date = str(row.get("start_date") or "")[:10]
+    game_id = str(row.get("id"))
+    return any(game_id == spec["id"] and teams == spec["teams"] and date == spec["date"]
+               for spec in _VERIFIED_EXTRA_REGULAR_GAMES)
+
+
+def _verified_extra_kind(row):
+    game_id = str(row.get("id"))
+    for spec in _VERIFIED_EXTRA_REGULAR_GAMES:
+        if game_id == spec["id"]:
+            return spec["kind"]
+    return "verified extra"
+
+
+def _without_verified_extra_regular_games(rows, source):
+    kept, dropped = [], []
+    for row in rows:
+        (dropped if _is_verified_extra_regular_game(row) else kept).append(row)
+    if dropped:
+        listed = ", ".join(
+            "%s %s vs %s on %s (%s)" % (
+                row["id"], row["away_team"], row["home_team"],
+                str(row.get("start_date") or "")[:10], _verified_extra_kind(row))
+            for row in dropped)
+        print("[schedule] %s: dropped %d verified extra regular-season-feed "
+              "row(s): %s" % (source, len(dropped), listed))
+    return kept
+
+
 def fetch_schedule(season, source="auto", refresh=False, weeks=None):
     if source == "auto":
         source = "cfbd" if has_cfbd_key() else "espn"
@@ -152,6 +203,7 @@ def fetch_schedule(season, source="auto", refresh=False, weeks=None):
                f"&week=1-{ESPN_WEEKS[-1]}&groups={','.join(map(str, ESPN_FBS_GROUPS))}")
     else:
         raise ValueError(f"Unknown schedule source: {source}")
+    rows = _without_verified_extra_regular_games(rows, source)
     if not rows:
         raise ValueError(f"{source} returned an empty {season} regular-season schedule")
     frame = pd.DataFrame(rows).drop_duplicates("id")
