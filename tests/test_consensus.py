@@ -186,8 +186,8 @@ class RegularSeasonCountTests(unittest.TestCase):
         games[-1]["completed"] = False
         games[-1]["home_points"] = None
         games[-1]["away_points"] = None
-        # The 12-game guard itself is unchanged. It still rejects this row
-        # when the row is left in the schedule.
+        # The 12-game guard itself is unchanged. It rejects a 13-row count
+        # when this row is left in the schedule.
         with self.assertRaisesRegex(ValueError, "Texas has 13 games, expected 12"):
             schedule_data.validate_schedule(_count_frame(games), {"Texas"})
 
@@ -203,12 +203,12 @@ class RegularSeasonCountTests(unittest.TestCase):
             {"id": "401869545", "home_team": "Georgia", "away_team": "Texas",
              "start_date": "2026-12-05T21:00Z"}))
 
-    def test_a_missing_regular_season_game_still_fails(self):
+    def test_guard_rejects_an_11_row_count(self):
         out, _ = self._fetch(_texas_feed(drop=(401856756,)))
         with self.assertRaisesRegex(ValueError, "Texas has 11 games, expected 12"):
             schedule_data.validate_schedule(out, {"Texas"})
 
-    def test_an_unknown_extra_row_still_fails(self):
+    def test_guard_rejects_a_13_row_count(self):
         # A postponed duplicate is not the verified championship row.
         duplicate = (401999001, 1, "2026-09-06T19:30:00.000Z", "Texas", "Texas State")
         out, _ = self._fetch(_texas_feed(duplicate))

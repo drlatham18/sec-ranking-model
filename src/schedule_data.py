@@ -31,10 +31,14 @@ MAX_SCORELESS_SHARE = 0.02
 # CFBD seasonType=regular (and ESPN season type 2) include the conference
 # championship. Texas's official 2026 regular-season slate is 12 games ending
 # at Texas A&M on Nov. 27; game 401869545 is the Dec. 5 SEC Championship
-# against Georgia and is the only row in that feed beyond those 12. The ESPN
-# audit only compares matching finals, and this game is unplayed, so it cannot
-# take the row out. Drop this verified row and nothing else. Any other extra
-# or missing game still fails validate_schedule.
+# against Georgia (Texas vs Georgia, 2026-12-05) and is the only row in that
+# feed beyond those 12. The ESPN audit only compares matching finals, and this
+# game is unplayed, so it cannot take the row out. Drop this verified row and
+# nothing else. validate_schedule still requires exactly 12 games: the guard
+# rejects an 11- or 13-row count.
+# https://www.secsports.com/news/2026/11/georgia-texas-set-for-rematch-in-35th-and-final-sec-football-championship-game
+# https://texaslonghorns.com/news/2025/12/12/footballs-2026-schedule-announced
+# https://www.secsports.com/fbsched26-texas
 _VERIFIED_EXTRA_REGULAR_GAMES = (
     {
         "id": "401869545",
